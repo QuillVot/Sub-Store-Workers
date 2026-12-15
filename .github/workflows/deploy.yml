@@ -152,6 +152,23 @@ jobs:
         working-directory: build
         run: pnpm run build:workers
 
+      - name: Verify isolated Workers runtime
+        working-directory: build
+        run: |
+          pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8787 > worker-runtime.log 2>&1 &
+          RUNTIME_PID=$!
+          trap 'kill "$RUNTIME_PID" 2>/dev/null || true' EXIT
+          STATUS=000
+          for attempt in $(seq 1 30); do
+            STATUS=$(curl --silent --max-time 5 --output worker-health.json --write-out '%{http_code}' http://127.0.0.1:8787/api/dashboard/settings/public) || STATUS=000
+            if [ "$STATUS" != "000" ]; then break; fi
+            sleep 1
+          done
+          cat worker-runtime.log
+          echo "Isolated runtime HTTP status: $STATUS"
+          test "$STATUS" = "200"
+          node -e 'const fs=require("node:fs"); const assert=require("node:assert/strict"); const settings=JSON.parse(fs.readFileSync("worker-health.json","utf8")); assert.equal(typeof settings.captchaType,"string"); assert.equal(typeof settings.passwordMinLength,"number");'
+
       - name: Deploy to Cloudflare Workers
         working-directory: build
         env:
