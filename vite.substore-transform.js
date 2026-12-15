@@ -57,8 +57,12 @@ export function subStoreTransformPlugin() {
     });
     function replaceEvalRequire(contents, moduleName, replacement) {
         const escaped = moduleName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\//g, '\\/');
+        // 同时适配旧版 eval(require) 和新版惰性工厂中的直接 require。
         return contents.replace(
             new RegExp(`eval\\s*\\(\\s*['\"\`]require\\s*\\(\\s*['\"\`]${escaped}['\"\`]\\s*\\)['\"\`]\\s*,?\\s*\\)`, 'g'),
+            replacement,
+        ).replace(
+            new RegExp("(?<!['\"\x60])\\brequire\\s*\\(\\s*['\"\x60]" + escaped + "['\"\x60]\\s*\\)", 'g'),
             replacement,
         );
     }
@@ -124,11 +128,6 @@ export default function getParser() {
 
             contents = contents.replace(/const\s+isNode\s*=\s*eval\s*\(\s*`typeof\s+process\s*!==\s*"undefined"`\s*\)/g, 'const isNode = false');
             contents = contents.replace(/const\s+isSurge\s*=\s*typeof\s+\$httpClient\s*!==\s*['"]undefined['"]\s*&&\s*!isLoon(?:\s*&&\s*!isEgern)?\s*;/g, 'const isSurge = true;');
-
-            // 新版上游把 Node fs 加载收敛到工厂；Workers 继续使用已有 shim。
-            if (id.endsWith('/runtime/fs.js')) {
-                contents = contents.replace(/\brequire\s*\(\s*['"]fs['"]\s*\)/g, 'globalThis.__fs_shim__');
-            }
 
             assertNoDangerousRequireResidue(contents, id, this);
 
