@@ -125,6 +125,11 @@ export default function getParser() {
             contents = contents.replace(/const\s+isNode\s*=\s*eval\s*\(\s*`typeof\s+process\s*!==\s*"undefined"`\s*\)/g, 'const isNode = false');
             contents = contents.replace(/const\s+isSurge\s*=\s*typeof\s+\$httpClient\s*!==\s*['"]undefined['"]\s*&&\s*!isLoon(?:\s*&&\s*!isEgern)?\s*;/g, 'const isSurge = true;');
 
+            // 新版上游把 Node fs 加载收敛到工厂；Workers 继续使用已有 shim。
+            if (id.endsWith('/runtime/fs.js')) {
+                contents = contents.replace(/\brequire\s*\(\s*['"]fs['"]\s*\)/g, 'globalThis.__fs_shim__');
+            }
+
             assertNoDangerousRequireResidue(contents, id, this);
 
             if (id.includes('utils/cors.js')) {
