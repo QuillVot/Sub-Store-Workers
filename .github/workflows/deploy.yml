@@ -88,8 +88,10 @@ jobs:
 
     steps:
       - name: Validate JWT_SECRET
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
         run: |
-          if [ -z "${{ secrets.JWT_SECRET }}" ]; then
+          if [ -z "$JWT_SECRET" ]; then
             echo "::error::JWT_SECRET 未设置！"
             exit 1
           fi
@@ -126,9 +128,6 @@ jobs:
         run: |
           cd build
           cp wrangler.toml.example wrangler.toml
-          JWT_SECRET='${{ secrets.JWT_SECRET }}'
-          ESCAPED_JWT_SECRET=$(printf '%s' "$JWT_SECRET" | sed -e 's/[\\/&]/\\\\&/g')
-          sed -i "s|__JWT_SECRET__|$ESCAPED_JWT_SECRET|g" wrangler.toml
 
       - name: Install backend dependencies
         working-directory: build
@@ -155,7 +154,7 @@ jobs:
       - name: Verify isolated Workers runtime
         working-directory: build
         run: |
-          pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8787 > worker-runtime.log 2>&1 &
+          pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8787 --var JWT_SECRET:ci-runtime-test-not-a-production-secret > worker-runtime.log 2>&1 &
           RUNTIME_PID=$!
           trap 'kill "$RUNTIME_PID" 2>/dev/null || true' EXIT
           STATUS=000
@@ -177,6 +176,14 @@ jobs:
         run: |
           pnpm run deploy:workers:action
           echo "Deploy completed"
+
+      - name: Set JWT_SECRET as a Worker secret
+        working-directory: build
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+        run: printf '%s' "$JWT_SECRET" | pnpm exec wrangler secret put JWT_SECRET
 
       - name: Verify deployed backend health
         run: |
