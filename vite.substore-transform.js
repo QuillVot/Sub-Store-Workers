@@ -75,7 +75,12 @@ export function subStoreTransformPlugin() {
     }
 
     function precompilePeggyParser(contents, id, pluginContext) {
-        const match = /const\s+grammars\s*=\s*String\.raw`([\s\S]*?)`;/.exec(contents);
+        const peggyImport = /^import\s+peggy\s+from\s+['"]peggy['"]\s*;\s*$/m;
+        // 同目录也有手写解析器，仅预编译实际依赖 Peggy 的模块。
+        if (!peggyImport.test(contents)) return contents;
+
+        const grammarDeclaration = /const\s+grammars\s*=\s*String\.raw`([\s\S]*?)`;/;
+        const match = grammarDeclaration.exec(contents);
         if (!match) {
             pluginContext.error(`[sub-store-transform] ${id} Peggy parser 预编译失败：未找到 grammars`);
         }
@@ -85,13 +90,12 @@ export function subStoreTransformPlugin() {
             format: 'bare',
         });
 
-        const output = `// __SUB_STORE_WORKERS_PATCH__PEGGY_PRECOMPILED_PARSER__
-const parser = ${parserSource};
-
-export default function getParser() {
-    return parser;
-}
-`;
+        // 只替换生成器，保留上游 imports、辅助函数及传给 parse() 的选项。
+        const output = contents
+            .replace(peggyImport, '')
+            .replace(grammarDeclaration, () => `// __SUB_STORE_WORKERS_PATCH__PEGGY_PRECOMPILED_PARSER__
+const __substore_compiled_parser__ = ${parserSource};`)
+            .replace(/\bpeggy\.generate\(\s*grammars\s*\)/g, '__substore_compiled_parser__');
         if (output.includes('peggy.generate')) {
             pluginContext.error(`[sub-store-transform] ${id} Peggy parser 预编译失败：仍包含 peggy.generate`);
         }
