@@ -467,7 +467,7 @@ function pemToDerBuffer(caStr) {
     const base64 = pem
         .replace(/-----BEGIN[^-]+-----/g, '')
         .replace(/-----END[^-]+-----/g, '')
-        .replace(/\s+/g, '');
+        .replace(/\\s+/g, '');
     return Buffer.from(base64, 'base64');
 }
 
