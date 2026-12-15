@@ -161,6 +161,22 @@ jobs:
           pnpm run deploy:workers:action
           echo "Deploy completed"
 
+      - name: Verify deployed backend health
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const url = 'https://sub-store-surge.carnations.workers.dev/api/dashboard/settings/public';
+          const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+          console.log('Public health:', response.status, 'CF-Ray:', response.headers.get('cf-ray'));
+          if (!response.ok) {
+            throw new Error(`Deployed backend health failed: ${response.status} ${(await response.text()).slice(0, 500)}`);
+          }
+          const settings = await response.json();
+          assert.equal(typeof settings.captchaType, 'string');
+          assert.equal(typeof settings.passwordMinLength, 'number');
+          console.log('PASS public dashboard settings API');
+          NODE
+
   deploy-frontend:
     needs: check-updates
     if: ${{ startsWith(needs.check-updates.outputs.deploy_frontend_needed, 'ACTION_START_') && (needs.check-updates.outputs.deploy_frontend == 'true' || (github.event_name == 'workflow_dispatch' && inputs.deploy_frontend == 'deploy')) }}
