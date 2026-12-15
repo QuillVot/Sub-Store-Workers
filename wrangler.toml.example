@@ -9,7 +9,7 @@ compatibility_flags = ["nodejs_compat"]
 # 环境变量
 [vars]
 DEBUG = false
-JWT_SECRET = "__JWT_SECRET__"
+# JWT_SECRET 由 GitHub Actions 使用 wrangler secret put 设置，不写入普通变量。
 
 # Durable Objects（SQLite）
 [[durable_objects.bindings]]
